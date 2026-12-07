@@ -46,13 +46,17 @@ jobs:
           STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
           STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
           ADMIN_EMAILS: ${{ secrets.ADMIN_EMAILS }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          POSTMARK_SERVER_TOKEN: ${{ secrets.POSTMARK_SERVER_TOKEN }}
+          INBOUND_EMAIL_TOKEN: ${{ secrets.INBOUND_EMAIL_TOKEN }}
         run: |
           printf '%s' "$SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
-          GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" node scripts/enable-apis.mjs caravan-6717f cloudbilling.googleapis.com
+          GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" node scripts/enable-apis.mjs caravan-6717f cloudbilling.googleapis.com eventarc.googleapis.com pubsub.googleapis.com
           (cd functions && npm ci)
           printf 'STRIPE_SECRET_KEY=%s\n' "$STRIPE_SECRET_KEY" > functions/.env
           if [ -n "$STRIPE_WEBHOOK_SECRET" ]; then printf 'STRIPE_WEBHOOK_SECRET=%s\n' "$STRIPE_WEBHOOK_SECRET" >> functions/.env; fi
           if [ -n "$ADMIN_EMAILS" ]; then printf 'ADMIN_EMAILS=%s\n' "$ADMIN_EMAILS" >> functions/.env; fi
+          for v in ANTHROPIC_API_KEY POSTMARK_SERVER_TOKEN INBOUND_EMAIL_TOKEN; do if [ -n "${!v}" ]; then printf '%s=%s\n' "$v" "${!v}" >> functions/.env; fi; done
           GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" npx -y firebase-tools@14 deploy --only functions --project caravan-6717f --force --non-interactive
           rm -f "$RUNNER_TEMP/sa.json" functions/.env
 

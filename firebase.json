@@ -10,7 +10,7 @@
   "functions": {
     "source": "functions",
     "runtime": "nodejs22",
-    "ignore": ["node_modules", ".env*", "stripe-fake.js"]
+    "ignore": ["node_modules", ".env*", "stripe-fake.js", "ai-fake.js"]
   },
   "firestore": {
     "rules": "firestore.rules",

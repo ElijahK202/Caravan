@@ -66,3 +66,9 @@ To switch it on:
 The deploy service account needs the *Cloud Functions Admin* and *Service Account User* roles, on top of the Hosting and Rules roles.
 
 Before taking live money, add terms of service, a privacy policy and identity verification for agents.
+
+## Trust & safety (functions/trust.js)
+
+- **Fraud checker:** reviews new agent profiles, submitted credentials and chat messages that match scam patterns (paying outside Caravan, moving to WhatsApp, asking for passwords or codes). It opens alerts on the Admin page, puts clear scammers on hold (hidden from Find agents), and posts a safety reminder in the chat. Admins clear or confirm each alert.
+- **Support inbox:** Postmark posts email for support@hirecaravan.org to the `inboundEmail` function. Claude answers routine questions, and sends refunds, disputes, legal and safety reports to Admin › Support inbox for a person to answer.
+- GitHub secrets: `ANTHROPIC_API_KEY` (Claude), `POSTMARK_SERVER_TOKEN` (sending replies), `INBOUND_EMAIL_TOKEN` (any long random string; it goes at the end of the inbound webhook URL as `?token=`). Without the Anthropic key, only the pattern checks run. Without Postmark, replies are saved but not sent.

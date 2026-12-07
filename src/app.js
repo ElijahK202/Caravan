@@ -527,7 +527,9 @@ document.addEventListener("click", e => {
     screenshare: () => startShare(id), screenaccept: () => { const s = SESSIONS.find(x => x.id === id); if (s) startShare(s.taskId, id); },
     screenrequest: () => requestShare(id), screenview: () => viewShare(id), screenend: () => endSession(id),
     credadd: () => dlgCredential(), credit: () => dlgCredential(id), creddel: () => removeCredential(id), skilltest: () => dlgSkillTest(id),
-    admreload: () => { ADM.rows = null; mountApp(); }, admverify: () => reviewCred(id, "verified", a), admreject: () => reviewCred(id, "rejected", a),
+    admreload: () => { delete ADM.data[ADM.tab]; ADM.err = ""; mountApp(); }, admtab: () => { ADM.tab = id; ADM.err = ""; mountApp(); },
+    fraudclear: () => resolveFraud(id, "cleared", a), fraudconfirm: () => resolveFraud(id, "confirmed", a), ticketsend: () => answerTicket(id, false, a), ticketclose: () => answerTicket(id, true, a),
+    admverify: () => reviewCred(id, "verified", a), admreject: () => reviewCred(id, "rejected", a),
     complete: () => completeTask(id), end: () => dlgEnd(id), review: () => dlgReview(id),
     rehire: () => { if (requireRole("client", "rehire agents")) go("post", {direct:id}); },
     method: async () => { PREFS.method = id; await savePrefs(); refresh(); },
@@ -605,7 +607,7 @@ V.agents = {
       .filter(a => !F.country || a.country === F.country)
       .filter(a => !F.max || +a.rate <= +F.max)
       .filter(a => !F.favs || PREFS.favorites.includes(a.id))
-      .filter(a => !F.ver || verifiedFor(a.id, F.ver));
+      .filter(a => !F.ver || verifiedFor(a.id, F.ver)).filter(a => !verifOf(a.id).hold || a.id === UID);
     const st = Object.fromEntries(list.map(a => [a.id, agentStats(a.id)]));
     const sorters = {rating:(x,y) => (st[y.id].avg - st[x.id].avg) || (st[y.id].count - st[x.id].count), rate:(x,y) => x.rate - y.rate, jobs:(x,y) => st[y.id].jobs - st[x.id].jobs, new:(x,y) => String(y.createdAt).localeCompare(String(x.createdAt))};
     list.sort(sorters[F.sort] || sorters.rating);
@@ -923,25 +925,70 @@ async function dlgSkillTest(field){
 }
 
 // Admin: review submitted credentials.
-const ADM = {rows:null, err:""};
+const ADM = {tab:"creds", data:{}, err:""};
 V.admin = { mount(el){
   if (!ADMIN) { el.innerHTML = `<div class="wrap page">${emptyBox("This page is for Caravan admins.")}</div>`; return; }
-  if (ADM.rows === null) { ADM.rows = []; loadPending(); }
-  el.innerHTML = `<div class="wrap page">${head("Credential reviews", "Check each credential at its source before verifying it. Verified credentials appear on the agent's public profile.", `<button class="btn ghost sm" data-act="admreload">Refresh</button>`)}
-    ${ADM.err ? `<div class="banner">${esc(ADM.err)}</div>` : ""}
-    ${ADM.rows.length ? `<div class="stack">${ADM.rows.map(c => `<div class="card"><div class="meta"><b>${esc(c.title)}</b><span class="tag">${esc(c.kind)}</span><span class="muted sm">${esc(FIELD[c.field]?.name || c.field)}</span><span class="muted sm" style="margin-left:auto">${fmtDate(c.submittedAt)}</span></div>
-      <dl class="dl" style="grid-template-columns:140px 1fr;margin:8px 0"><dt>Agent</dt><dd><button class="link" data-go="agent" data-id="${esc(c.agentId)}">${esc(c.agentName || c.agentId)}</button> <span class="muted">${esc(c.agentCountry)}</span></dd><dt>Issued by</dt><dd>${esc(c.issuer || "—")}</dd><dt>Number</dt><dd>${esc(c.number || "—")}</dd><dt>Link</dt><dd>${c.url ? `<a class="link" href="${esc(c.url)}" target="_blank" rel="noopener noreferrer nofollow">${esc(c.url)}</a>` : "—"}</dd>${c.details ? `<dt>Notes</dt><dd>${esc(c.details)}</dd>` : ""}</dl>
-      <div class="btnrow"><input type="text" id="note_${esc(c.id)}" placeholder="Note to the agent (shown if rejected)" style="flex:1;min-width:200px"><button class="btn primary sm" data-act="admverify" data-id="${esc(c.id)}">Verify</button><button class="btn danger sm" data-act="admreject" data-id="${esc(c.id)}">Reject</button></div></div>`).join("")}</div>` : emptyBox("No credentials waiting for review.")}</div>`;
+  const tab = ADM.tab;
+  if (ADM.data[tab] === undefined) { ADM.data[tab] = null; loadAdmin(tab); }
+  const rows = ADM.data[tab]?.rows, n = k => ADM.data[k]?.rows ? ` (${ADM.data[k].rows.filter(r => k !== "support" || r.status === "needs_human").length})` : "";
+  const tabs = `<div class="tabs" role="tablist">${[["creds","Credentials"],["fraud","Fraud alerts"],["support","Support inbox"]].map(([k, l]) => `<button role="tab" data-act="admtab" data-id="${k}" aria-selected="${tab === k}">${l}${n(k)}</button>`).join("")}</div>`;
+  const body = ADM.err ? `<div class="banner">${esc(ADM.err)}</div>` : rows === undefined || rows === null ? `<p class="muted">Loading…</p>` : tab === "creds" ? admCreds(rows) : tab === "fraud" ? admFraud(rows) : admSupport(rows);
+  el.innerHTML = `<div class="wrap page">${head("Admin", "Credential reviews, fraud alerts and the support@ inbox. The AI checker suggests; you decide.", `<button class="btn ghost sm" data-act="admreload">Refresh</button>`)}${tabs}<div style="margin-top:16px">${body}</div></div>`;
 }};
-async function loadPending(){
-  try { ADM.rows = (await FB.call("listPendingCredentials", {})).rows; ADM.err = ""; } catch(e) { ADM.err = payErr(e); }
+const AI_REC = {verify:["ver","AI: looks genuine"], reject:["warn","AI: looks wrong"], needs_human:["","AI: couldn't confirm"]};
+function admCreds(rows){
+  if (!rows.length) return emptyBox("No credentials waiting for review.");
+  return `<div class="stack">${rows.map(c => `<div class="card"><div class="meta"><b>${esc(c.title)}</b><span class="tag">${esc(c.kind)}</span><span class="muted sm">${esc(FIELD[c.field]?.name || c.field)}</span><span class="muted sm" style="margin-left:auto">${fmtDate(c.submittedAt)}</span></div>
+      <dl class="dl" style="grid-template-columns:140px 1fr;margin:8px 0"><dt>Agent</dt><dd><button class="link" data-go="agent" data-id="${esc(c.agentId)}">${esc(c.agentName || c.agentId)}</button> <span class="muted">${esc(c.agentCountry)}</span></dd><dt>Issued by</dt><dd>${esc(c.issuer || "—")}</dd><dt>Number</dt><dd>${esc(c.number || "—")}</dd><dt>Link</dt><dd>${c.url ? `<a class="link" href="${esc(c.url)}" target="_blank" rel="noopener noreferrer nofollow">${esc(c.url)}</a>` : "—"}</dd>${c.details ? `<dt>Notes</dt><dd>${esc(c.details)}</dd>` : ""}
+      ${c.ai ? `<dt>AI check</dt><dd><span class="tag ${AI_REC[c.ai.recommendation]?.[0] || ""}">${AI_REC[c.ai.recommendation]?.[1] || esc(c.ai.recommendation)} · ${esc(c.ai.confidence)} confidence</span><div class="muted sm" style="margin-top:4px">${esc(c.ai.checked)}${(c.ai.concerns || []).length ? `<br>Concerns: ${c.ai.concerns.map(esc).join("; ")}` : ""}</div></dd>` : ""}</dl>
+      <div class="btnrow"><input type="text" id="note_${esc(c.id)}" placeholder="Note to the agent (shown if rejected)" style="flex:1;min-width:200px"><button class="btn primary sm" data-act="admverify" data-id="${esc(c.id)}">Verify</button><button class="btn danger sm" data-act="admreject" data-id="${esc(c.id)}">Reject</button></div></div>`).join("")}</div>`;
+}
+const SEV = {high:"warn", medium:"", low:""};
+function admFraud(rows){
+  const off = ADM.data.fraud?.ai === false ? `<div class="banner">The AI checker is off until the ANTHROPIC_API_KEY secret is added. Simple pattern checks still run.</div>` : "";
+  if (!rows.length) return off + emptyBox("No open fraud alerts.");
+  return off + `<div class="stack">${rows.map(c => `<div class="card"><div class="meta"><span class="tag ${SEV[c.severity] || ""}">${esc(c.severity)} risk</span><b>${esc(c.summary)}</b><span class="muted sm" style="margin-left:auto">${fmtDate(c.createdAt)}</span></div>
+      <dl class="dl" style="grid-template-columns:140px 1fr;margin:8px 0"><dt>Source</dt><dd>${esc({profile:"New agent profile", credential:"Credential", message:"Chat message", report:"Emailed report"}[c.kind] || c.kind)}${c.by === "ai" ? " · AI checker" : " · pattern check"}</dd>
+      ${c.subjectId ? `<dt>Who</dt><dd>${c.subjectIsAgent ? `<button class="link" data-go="agent" data-id="${esc(c.subjectId)}">${esc(c.subjectName || c.subjectId)}</button>` : `Client account ${esc(c.subjectId.slice(0, 8))}`}${c.held ? ` <span class="tag warn">On hold, hidden from Find agents</span>` : ""}</dd>` : ""}
+      ${(c.reasons || []).length ? `<dt>Why</dt><dd>${c.reasons.map(esc).join("; ")}</dd>` : ""}<dt>Evidence</dt><dd style="white-space:pre-wrap">${esc(c.evidence)}</dd></dl>
+      <div class="btnrow"><input type="text" id="note_${esc(c.id)}" placeholder="Note (optional)" style="flex:1;min-width:200px"><button class="btn ghost sm" data-act="fraudclear" data-id="${esc(c.id)}">${c.held ? "Clear and lift hold" : "Not fraud"}</button>${c.subjectId ? `<button class="btn danger sm" data-act="fraudconfirm" data-id="${esc(c.id)}">${c.held ? "Confirm, keep on hold" : "Confirm and hold"}</button>` : `<button class="btn danger sm" data-act="fraudconfirm" data-id="${esc(c.id)}">Mark handled</button>`}</div></div>`).join("")}</div>`;
+}
+function admSupport(rows){
+  const off = ADM.data.support?.email === false ? `<div class="banner">Email sending is off until the POSTMARK_SERVER_TOKEN secret is added, so replies are saved but not sent.</div>` : "";
+  if (!rows.length) return off + emptyBox("No support email yet.");
+  const human = rows.filter(t => t.status === "needs_human"), done = rows.filter(t => t.status === "answered");
+  const card = t => `<div class="card"><div class="meta"><b>${esc(t.subject || "(no subject)")}</b><span class="tag">${esc(String(t.category || "").replace(/_/g, " "))}</span><span class="muted sm" style="margin-left:auto">${fmtDate(t.receivedAt)}</span></div>
+      <p class="muted sm">From ${esc(t.fromName ? `${t.fromName} <${t.from}>` : t.from)}${t.ctx?.hasAccount ? ` · has an account${t.ctx.isAgent ? " (agent)" : ""}${t.ctx.isClient ? " (client)" : ""}` : " · no account"}</p>
+      <p class="sm"><b>${esc(t.summary || "")}</b></p><div class="sm" style="white-space:pre-wrap;border-left:3px solid var(--line);padding-left:10px;margin:8px 0">${esc(t.body)}</div>
+      ${t.status === "needs_human" ? `${t.replySent ? `<p class="muted xs">An acknowledgement was sent automatically.</p>` : ""}<label class="sm" for="rep_${esc(t.id)}">Your reply</label><textarea id="rep_${esc(t.id)}" rows="6" style="width:100%">${esc(t.status === "needs_human" && t.aiReply && !t.replySent ? t.aiReply : "")}</textarea>
+      <div class="btnrow"><button class="btn primary sm" data-act="ticketsend" data-id="${esc(t.id)}">Send reply</button><button class="btn ghost sm" data-act="ticketclose" data-id="${esc(t.id)}">Close without replying</button></div>`
+      : `<details><summary class="sm">AI reply sent</summary><div class="sm" style="white-space:pre-wrap;margin-top:6px">${esc(t.replySent || t.aiReply || "")}</div></details><div class="btnrow"><button class="btn ghost sm" data-act="ticketclose" data-id="${esc(t.id)}">Archive</button></div>`}</div>`;
+  return off + `<h3>Needs you (${human.length})</h3>${human.length ? `<div class="stack">${human.map(card).join("")}</div>` : `<p class="muted">Nothing waiting.</p>`}<h3 style="margin-top:24px">Answered by the AI (${done.length})</h3>${done.length ? `<div class="stack">${done.map(card).join("")}</div>` : `<p class="muted">None yet.</p>`}`;
+}
+const ADM_CALL = {creds:"listPendingCredentials", fraud:"listFraudCases", support:"listTickets"};
+async function loadAdmin(tab){
+  try { ADM.data[tab] = await FB.call(ADM_CALL[tab], {}); ADM.err = ""; } catch(e) { ADM.data[tab] = {rows:[]}; ADM.err = payErr(e); }
   if (current.view === "admin") mountApp();
 }
+const dropRow = (tab, id) => { ADM.data[tab].rows = ADM.data[tab].rows.filter(r => r.id !== id); mountApp(); };
 async function reviewCred(id, decision, btn){
   btn.disabled = true;
   const note = $("#note_" + CSS.escape(id))?.value.trim() || "";
-  try { await FB.call("reviewCredential", {id, decision, note}); ADM.rows = ADM.rows.filter(r => r.id !== id); mountApp(); }
+  try { await FB.call("reviewCredential", {id, decision, note}); dropRow("creds", id); }
   catch(e) { btn.disabled = false; infoDlg("Couldn't save the review", esc(payErr(e))); }
+}
+async function resolveFraud(id, decision, btn){
+  btn.disabled = true;
+  const note = $("#note_" + CSS.escape(id))?.value.trim() || "";
+  try { await FB.call("resolveFraudCase", {id, decision, note}); dropRow("fraud", id); }
+  catch(e) { btn.disabled = false; infoDlg("Couldn't save", esc(payErr(e))); }
+}
+async function answerTicket(id, close, btn){
+  const text = $("#rep_" + CSS.escape(id))?.value.trim() || "";
+  if (!close && !text) { $("#rep_" + CSS.escape(id))?.focus(); return; }
+  btn.disabled = true;
+  try { await FB.call("answerTicket", {id, text, close}); dropRow("support", id); }
+  catch(e) { btn.disabled = false; infoDlg("Couldn't send", esc(payErr(e))); }
 }
 
 /* ================= screen sharing =================
@@ -1184,7 +1231,9 @@ V.messages = {
     this.update(el, p);
   },
   update(el, p){
-    const list = $("#threadList"); if (!list) return;
+    const list = $("#threadList");
+    // Opened before the profile loaded (e.g. from a link): show the inbox once it has.
+    if (!list) { if (role() !== "guest") this.mount(el, p); return; }
     const mine = S.threads.filter(t => (t.participants || []).includes(UID)).sort((a,b) => String(b.lastAt).localeCompare(String(a.lastAt)));
     const other = t => { const oid = t.clientId === UID ? t.agentId : t.clientId; const prof = oid === t.agentId ? agentById(oid) : clientById(oid); return {oid, name:prof?.name || "Unknown", sample:prof?.sample}; };
     list.innerHTML = mine.length ? mine.map(t => { const o = other(t); return `<button class="thread" data-go="messages" data-id="${esc(t.id)}" aria-current="${t.id === p.id}"><div class="avatar sm">${esc(inits(o.name))}</div><div><b>${esc(short(o.name))}${o.sample ? ' <span class="tag sample">Sample</span>' : ""}</b><span>${esc(t.lastText || "No messages yet")}</span></div></button>`; }).join("") : `<p class="muted sm" style="padding:16px">No conversations yet. Message an agent from the directory or a task.</p>`;

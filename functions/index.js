@@ -308,7 +308,8 @@ export const listPendingCredentials = onCall(async req => {
   const snap = await db.collection("credentials").where("status", "==", "pending").get();
   const rows = await Promise.all(snap.docs.map(async d => {
     const c = d.data(), a = (await db.doc(`agents/${c.agentId}`).get()).data() || {};
-    return { id: d.id, ...c, agentName: a.name || "", agentCountry: a.country || "" };
+    const ai = (await db.doc(`aiReviews/cred_${d.id}`).get()).data() || null;
+    return { id: d.id, ...c, agentName: a.name || "", agentCountry: a.country || "", ai };
   }));
   return { rows: rows.sort((x, y) => String(x.submittedAt).localeCompare(String(y.submittedAt))) };
 });
@@ -356,3 +357,6 @@ export const submitSkillTest = onCall(async req => {
   if (passed) await db.doc(`verifications/${uid}`).set({ tests: { [field]: { passed: true, score, total: att.key.length, at: now() } } }, { merge: true });
   return { passed, score, total: att.key.length, pass: PASS_MARK };
 });
+
+// Trust & safety: AI fraud checker and the support@ inbox (see trust.js).
+export { onAgentCreated, onCredentialCreated, onMessageCreated, listFraudCases, resolveFraudCase, inboundEmail, listTickets, answerTicket } from "./trust.js";

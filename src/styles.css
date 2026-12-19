@@ -13,7 +13,7 @@
 }
 *,*::before,*::after{box-sizing:inherit}
 html{scroll-padding-top:calc(env(safe-area-inset-top,0px) + 70px)}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased}
+body{margin:0;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased}
 a{color:inherit}
 button,input,select,textarea{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--blue2);outline-offset:3px;border-radius:6px}
@@ -29,7 +29,9 @@ header{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:co
 .navlinks button{background:none;border:0;color:var(--ink2);font-size:14.5px;cursor:pointer;padding:22px 0;border-bottom:2px solid transparent;white-space:nowrap}
 .navlinks button[aria-current="page"]{color:var(--ink);border-bottom-color:var(--blue2)}
 .navlinks button:hover{color:var(--ink)}
-.navright{margin-left:auto;display:flex;gap:10px;align-items:center}
+.navright{margin-left:auto;display:flex;gap:10px;align-items:center;flex-wrap:nowrap}
+.navright .btnrow{flex-wrap:nowrap}
+.navlinks .navextra{display:none}
 .menubtn{display:none;background:none;border:1px solid var(--line2);border-radius:999px;padding:7px 14px;cursor:pointer;font-size:14px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;border-radius:999px;padding:12px 24px;font-size:15px;font-weight:500;cursor:pointer;border:1px solid transparent;text-decoration:none;transition:background .15s,border-color .15s;white-space:nowrap}
 .btn.primary{background:var(--blue);color:#fff}
@@ -108,7 +110,7 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .range2 span{color:var(--ink3)}
 .money{position:relative}
 .money::before{content:"$";position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--ink3)}
-.money input{padding-left:28px}
+.money input,.toolbar .money input{padding-left:28px}
 .check{display:flex;gap:12px;align-items:flex-start;font-size:14.5px;color:var(--ink2)}
 .check input{margin-top:4px;accent-color:var(--blue)}
 .err{color:var(--err);font-size:13px;margin-top:6px;display:none}
@@ -137,7 +139,8 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .back:hover{color:var(--ink)}
 .link{background:none;border:0;padding:0;color:var(--ink);cursor:pointer;font:inherit;text-align:left;text-decoration:underline;text-decoration-color:var(--line2);text-underline-offset:3px}
 .link:hover{text-decoration-color:var(--ink)}
-.toolbar{display:grid;grid-template-columns:1.6fr repeat(4,1fr) 1fr;gap:10px;margin-bottom:12px}
+.toolbar{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:12px}
+.toolbar > :first-child{grid-column:span 2}
 .toolbar input,.toolbar select{padding:10px 12px;font-size:14px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px;display:flex;flex-direction:column;gap:12px;min-width:0}
@@ -158,7 +161,8 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .price{margin-left:auto;font-weight:500;color:var(--ink)}
 .iconbtn{background:none;border:1px solid var(--line2);border-radius:50%;width:34px;height:34px;cursor:pointer;color:var(--ink3);font-size:16px;flex:none;line-height:1}
 .iconbtn[aria-pressed="true"]{color:var(--warn);border-color:var(--warn)}
-.cardfoot{display:flex;gap:8px;margin-top:auto;padding-top:4px;flex-wrap:wrap}
+.cardfoot{display:flex;gap:6px;margin-top:auto;padding-top:4px;flex-wrap:wrap}
+.cardfoot .btn.xs{padding:5px 11px}
 .pill{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;padding:3px 10px;border-radius:999px;background:var(--bg2);border:1px solid var(--line2);white-space:nowrap}
 .pill::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--ink3)}
 .pill.open::before{background:var(--blue2)} .pill.offered::before,.pill.awaiting_funding::before{background:var(--warn)}
@@ -167,6 +171,9 @@ select{appearance:none;background-image:linear-gradient(45deg,transparent 50%,va
 .cols{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px;align-items:start}
 .stack{display:flex;flex-direction:column;gap:20px}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.stats.tri{grid-template-columns:repeat(3,1fr)}
+.stats.tri b{font-size:20px}
+.card > .btn{align-self:flex-start}
 .stat{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
 .stat span{font-size:13px;color:var(--ink3)}
 .stat b{display:block;font-size:22px;font-weight:500;letter-spacing:-.01em}
@@ -235,8 +242,14 @@ dialog::backdrop{background:rgba(2,4,10,.62);backdrop-filter:blur(3px)}
 .starpick label.on{color:var(--warn)}
 .starpick input:focus-visible + span{outline:2px solid var(--blue2);border-radius:4px}
 
+main{flex:1 0 auto}
 footer{border-top:1px solid var(--line);padding:28px 0 36px;color:var(--ink3);font-size:14px}
-footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:center}
+.foot{display:flex;justify-content:space-between;gap:20px 32px;flex-wrap:wrap;align-items:center}
+.footcol{display:flex;flex-direction:column;gap:6px}
+.footright{flex-direction:row;align-items:center;gap:20px;flex-wrap:wrap}
+.footlinks{display:flex;gap:6px 18px;flex-wrap:wrap}
+.footlinks .link{color:var(--ink2);text-decoration:none}
+.footlinks .link:hover{color:var(--ink);text-decoration:underline}
 .theme{background:none;border:1px solid var(--line2);border-radius:999px;padding:6px 14px;cursor:pointer;color:var(--ink2);font-size:13px}
 
 [hidden]{display:none!important}
@@ -263,7 +276,14 @@ footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;
   .convo{height:min(600px,calc(100vh - 200px))}
 }
 @media (max-width:560px){
-  .wrap{padding:0 18px}
+  .wrap{padding-left:18px;padding-right:18px}
+  .page{padding-top:28px}
+  .hero{padding-top:28px}
+  .nav{gap:12px}
+  .navright{gap:8px}
+  .navright .btn.sm,.menubtn{padding:7px 13px;font-size:13.5px}
+  .navlinks .navextra{display:block}
+  .stats:not(.tri) > .stat:last-child:nth-child(odd){grid-column:1/-1}
   form.reg{padding:4px 18px 22px}
   .fields{grid-template-columns:1fr}
   .steps{grid-template-columns:1fr}.step{border-right:0!important;border-bottom:1px solid var(--line)}.step:last-child{border-bottom:0}

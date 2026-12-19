@@ -460,11 +460,18 @@ function navItems(){
 }
 function renderNav(){
   const v = current.view === "agent" ? "agents" : current.view === "task" || current.view === "post" ? "tasks" : current.view;
-  $("#navlinks").innerHTML = navItems().map(([k, l]) => `<button type="button" data-go="${k}"${k === v ? ' aria-current="page"' : ""}>${l}</button>`).join("");
   const r = role(), both = !!meClient() && !!meAgent();
+  // On phones the header only has room for one button, so the rest move into the Menu.
+  const extra = [
+    r === "client" && ["go", "post", "Post a task"],
+    r === "guest" && !USER && ["go", "register", "Become an agent", ' data-role="agent"'],
+    FB.enabled && !USER && ["act", "signin", "Sign in"],
+    FB.enabled && USER && ["act", "signout", "Sign out"],
+  ].filter(Boolean).map(([kind, k, l, more = ""]) => `<button type="button" class="navextra" data-${kind}="${k}"${more}>${l}</button>`).join("");
+  $("#navlinks").innerHTML = navItems().map(([k, l]) => `<button type="button" data-go="${k}"${k === v ? ' aria-current="page"' : ""}>${l}</button>`).join("") + extra;
   $("#actAs").hidden = !both;
   $$("[data-act-as]").forEach(b => b.setAttribute("aria-pressed", b.dataset.actAs === r));
-  const signBtn = !FB.enabled ? "" : USER ? `<button class="btn ghost sm hide-sm" data-act="signout">Sign out</button>` : `<button class="btn ghost sm" data-act="signin">Sign in</button>`;
+  const signBtn = !FB.enabled ? "" : USER ? `<button class="btn ghost sm hide-sm" data-act="signout">Sign out</button>` : `<button class="btn ghost sm hide-sm" data-act="signin">Sign in</button>`;
   $("#authBtns").innerHTML = r === "guest"
     ? `${USER ? "" : `<button class="btn ghost sm hide-sm" data-go="register" data-role="agent">Become an agent</button>`}${signBtn}<button class="btn primary sm" data-go="register" data-role="client">Get started</button>`
     : `${r === "client" ? `<button class="btn primary sm hide-sm" data-go="post">Post a task</button>` : ""}<button class="btn ghost sm" data-go="profile" aria-label="Your profile"><span class="avatar sm" style="width:22px;height:22px;font-size:10px">${esc(inits((r === "client" ? meClient() : meAgent()).name))}</span>Profile</button>${signBtn}`;
@@ -639,9 +646,9 @@ V.agent = { mount(el, p){
       <div class="card"><h3>Reviews</h3>${st.reviews.length ? st.reviews.map(rv => `<div style="border-top:1px solid var(--line);padding-top:12px"><div class="meta"><span class="stars" aria-label="${rv.rating} out of 5">${"★".repeat(rv.rating)}<span style="color:var(--line2)">${"★".repeat(5 - rv.rating)}</span></span><span>${esc(rv.clientName || "Client")}</span><span class="muted">${fmtDate(rv.at)}</span></div>${rv.text ? `<p class="desc" style="margin-top:6px">${esc(rv.text)}</p>` : ""}</div>`).join("") : '<p class="muted">No reviews yet.</p>'}</div>
     </div>
     <div class="stack"><div class="card">
-      <div class="stats"><div class="stat"><span>Rate</span><b>${money(a.rate)}/hr</b></div><div class="stat"><span>Rating</span><b>${st.count ? st.avg.toFixed(1) : "New"}</b></div><div class="stat"><span>Jobs done</span><b>${st.jobs}</b></div></div>
+      <div class="stats tri"><div class="stat"><span>Rate</span><b>${money(a.rate)}/hr</b></div><div class="stat"><span>Rating</span><b>${st.count ? st.avg.toFixed(1) : "New"}</b></div><div class="stat"><span>Jobs</span><b>${st.jobs}</b></div></div>
       ${!mine ? `<div class="btnrow">${r !== "agent" ? `<button class="btn primary sm" data-act="hire" data-id="${esc(a.id)}">${together.length ? "Rehire" : "Hire"}</button>` : ""}<button class="btn ghost sm" data-act="msg" data-id="${esc(a.id)}">Message</button>
-        ${r === "client" ? `<button class="btn ghost sm" data-act="fav" data-id="${esc(a.id)}">${fav ? "Remove favorite" : "Add to favorites"}</button><button class="btn ${blocked ? "ghost" : "danger"} sm" data-act="block" data-id="${esc(a.id)}">${blocked ? "Match with me again" : "Don't match me"}</button>` : ""}</div>` : `<button class="btn ghost sm" data-go="register" data-role="agent">Edit your profile</button>`}
+        ${r === "client" ? `</div><div class="btnrow"><button class="btn ghost sm" data-act="fav" data-id="${esc(a.id)}">${fav ? "Remove favorite" : "Add to favorites"}</button><button class="btn ${blocked ? "ghost" : "danger"} sm" data-act="block" data-id="${esc(a.id)}">${blocked ? "Match with me again" : "Don't match me"}</button>` : ""}</div>` : `<button class="btn ghost sm" data-go="register" data-role="agent">Edit your profile</button>`}
       ${a.sample ? `<p class="muted xs" style="margin:0">Sample profiles let you try the whole flow. They accept offers automatically and won't reply to messages.</p>` : ""}
     </div>
     ${together.length ? `<div class="card"><h3>Your work together</h3>${together.map(t => `<div class="meta"><button class="link" data-go="task" data-id="${esc(t.id)}">${esc(t.title)}</button>${pill(t.status)}</div>`).join("")}</div>` : ""}

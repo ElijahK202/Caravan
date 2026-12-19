@@ -226,11 +226,15 @@
 <dialog id="dlg" aria-labelledby="dlgTitle"></dialog>
 
 <footer>
-  <div class="wrap">
-    <span>© Caravan. Real people. Real help. From anywhere.</span>
-    <span class="xs"><button class="link" data-go="terms">Terms</button> · <button class="link" data-go="privacy">Privacy</button> · <button class="link" data-go="refunds">Refunds</button> · <a class="link" href="mailto:support@hirecaravan.org">support@hirecaravan.org</a></span>
-    <span class="xs" id="payNote">Prototype: payments run in test mode and no real money moves.</span>
-    <button class="theme" id="themeBtn" type="button">Light theme</button>
+  <div class="wrap foot">
+    <div class="footcol">
+      <span>© Caravan. Real people. Real help. From anywhere.</span>
+      <span class="xs" id="payNote">Prototype: payments run in test mode and no real money moves.</span>
+    </div>
+    <div class="footcol footright">
+      <nav class="footlinks xs" aria-label="Legal"><button class="link" data-go="terms">Terms</button><button class="link" data-go="privacy">Privacy</button><button class="link" data-go="refunds">Refunds</button><a class="link" href="mailto:support@hirecaravan.org">support@hirecaravan.org</a></nav>
+      <button class="theme" id="themeBtn" type="button">Light theme</button>
+    </div>
   </div>
 </footer>
 <script type="module" src="/src/main.js"></script>
